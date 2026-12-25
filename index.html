@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Karaoke Studio Pro - โปรแกรมคาราโอเกะ & ดึง MV จาก YouTube</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- jsmediatags CDN สำหรับอ่าน ID3 Tags (ชื่อเพลง ศิลปิน เนื้อเพลงฝังใน MP3) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              pink: '#ec4899',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Prompt', sans-serif;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(139, 92, 246, 0.65);
+    }
+    .lyric-line {
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lyric-active {
+      transform: scale(1.06);
+      text-shadow: 0 0 24px rgba(236, 72, 153, 0.55);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ec4899;
+      margin-top: -5px;
+      box-shadow: 0 0 10px rgba(236, 72, 153, 0.6);
+      transition: transform 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+    .fullscreen-lyrics {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 50 !important;
+      border-radius: 0 !important;
+      border: none !important;
+      margin: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      background: #000 !important;
+    }
+    .fullscreen-lyrics #audio-player {
+      object-fit: cover !important;
+    }
+    .fullscreen-lyrics > div:first-child {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      z-index: 30 !important;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent) !important;
+      border-bottom: none !important;
+    }
+    .fullscreen-lyrics #stage-song-title {
+      color: #fff !important;
+    }
+    .fullscreen-lyrics.hide-controls > div:first-child,
+    .fullscreen-lyrics.hide-controls #view-sing > div:last-child {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity 0.35s ease;
+    }
+    .fullscreen-lyrics > div:first-child,
+    .fullscreen-lyrics #view-sing > div:last-child {
+      transition: opacity 0.25s ease;
+    }
+    /* Android TV Remote D-Pad Focus Highlight */
+    button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 3px solid #ec4899 !important;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
+
+  <!-- Toast Notification Box -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 to-pink-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg sm:text-xl leading-tight bg-gradient-to-r from-violet-400 via-pink-400 to-emerald-400 bg-clip-text text-transparent">
+            Karaoke Studio Pro
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">ดึง MV จาก YouTube • ตัดเสียงร้องสด • ดึงเนื้อเพลงอัตโนมัติ LRCLIB</p>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2">
+        <button id="btn-theme" title="สลับโหมดสว่าง/มืด" class="p-2.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
+          <svg id="icon-sun" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+          </svg>
+          <svg id="icon-moon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Drag & Drop Overlay -->
+  <div id="drop-overlay" class="fixed inset-0 z-50 bg-violet-950/80 backdrop-blur-sm hidden items-center justify-center p-6 pointer-events-none">
+    <div class="border-4 border-dashed border-pink-400 rounded-3xl p-10 text-center max-w-md bg-slate-900/90 text-white shadow-2xl">
+      <div class="text-5xl mb-4">🎶</div>
+      <h2 class="text-2xl font-bold mb-2">วางไฟล์เพลง, MV และเนื้อเพลงที่นี่</h2>
+      <p class="text-slate-300 text-sm">รองรับไฟล์ .MP3, .MP4, .WAV, .OGG และไฟล์เนื้อเพลง .LRC พร้อมกันหลายไฟล์</p>
+    </div>
+  </div>
+
+  <!-- Main Workspace Grid -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5">
+
+    <!-- LEFT COLUMN: Playlist / Queue & Audio DSP Controls -->
+    <div class="md:col-span-5 flex flex-col gap-4">
+
+      <!-- Real-time Vocal Remover & DSP Card -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-pink-500 animate-pulse"></span>
+            <h2 class="font-semibold text-base">ระบบตัดเสียงร้อง & ปรับแต่งเสียง</h2>
+          </div>
+
+          <button id="btn-vocal-toggle" role="switch" aria-checked="true" class="relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-semibold text-xs transition-all bg-gradient-to-r from-pink-600 to-violet-600 text-white shadow-md shadow-pink-500/25">
+            <span id="vocal-status-dot" class="w-2 h-2 rounded-full bg-emerald-300"></span>
+            <span id="vocal-status-text">ตัดเสียงร้อง: เปิด (ON)</span>
+          </button>
+        </div>
+
+        <!-- Audio Visualizer Canvas -->
+        <div class="relative w-full h-20 rounded-xl bg-slate-950 overflow-hidden mb-4 border border-slate-800">
+          <canvas id="visualizer-canvas" class="w-full h-full block"></canvas>
+          <div id="now-playing-badge" class="absolute top-2 left-2.5 right-2.5 flex items-center justify-between text-[11px] text-slate-300 pointer-events-none">
+            <span id="track-title-mini" class="truncate font-medium bg-black/50 px-2 py-0.5 rounded-md">ยังไม่ได้เลือกเพลง</span>
+            <span id="dsp-mode-badge" class="bg-pink-600/80 text-white px-2 py-0.5 rounded-md font-medium shrink-0">Karaoke Mode</span>
+          </div>
+        </div>
+
+        <!-- DSP Sliders Grid -->
+        <div class="space-y-3.5 text-xs sm:text-sm">
+          <div>
+            <div class="flex justify-between mb-1">
+              <label for="slider-vocal-cut" class="text-slate-600 dark:text-slate-300 font-medium">ระดับการตัดเสียงร้อง (Vocal Cut)</label>
+              <span id="val-vocal-cut" class="font-semibold text-pink-500">100%</span>
+            </div>
+            <input id="slider-vocal-cut" type="range" min="0" max="100" value="100" class="w-full bg-slate-200 dark:bg-slate-800 rounded-lg" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <label for="slider-bass" class="text-slate-600 dark:text-slate-300 font-medium">ชดเชยเสียงเบส & กลอง (Bass Preserve)</label>
+              <span id="val-bass" class="font-semibold text-violet-500">100%</span>
+            </div>
+            <input id="slider-bass" type="range" min="0" max="150" value="100" class="w-full bg-slate-200 dark:bg-slate-800 rounded-lg" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <label for="slider-dereverb" class="text-slate-600 dark:text-slate-300 font-medium">ความใสและมิติสเตอริโอ (Stereo Clarity)</label>
+              <span id="val-dereverb" class="font-semibold text-amber-500">90%</span>
+            </div>
+            <input id="slider-dereverb" type="range" min="0" max="100" value="90" class="w-full bg-slate-200 dark:bg-slate-800 rounded-lg" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <div class="flex justify-between items-center h-6 mb-1">
+                <label for="slider-speed" class="text-slate-600 dark:text-slate-300 font-medium">ความเร็ว / คีย์</label>
+                <div class="flex items-center gap-1.5">
+                  <span id="val-speed" class="font-semibold text-emerald-500">1.00x</span>
+                  <button id="btn-reset-speed" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700">รีเซ็ต</button>
+                </div>
+              </div>
+              <input id="slider-speed" type="range" min="0.75" max="1.25" step="0.01" value="1.00" class="w-full bg-slate-200 dark:bg-slate-800 rounded-lg" />
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center h-6 mb-1">
+                <label for="slider-volume" class="text-slate-600 dark:text-slate-300 font-medium">ระดับเสียงหลัก</label>
+                <span id="val-volume" class="font-semibold text-sky-500">90%</span>
+              </div>
+              <input id="slider-volume" type="range" min="0" max="100" value="90" class="w-full bg-slate-200 dark:bg-slate-800 rounded-lg" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- YouTube MV Search & Downloader Card -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center gap-2 mb-2.5">
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-600 text-white">YouTube</span>
+          <h2 class="font-semibold text-sm">ค้นหาเพลง / วางลิงก์ YouTube เพื่อดึง MV</h2>
+        </div>
+        <form id="youtube-form" class="flex gap-2">
+          <input id="youtube-url-input" type="text" required placeholder="พิมพ์ชื่อเพลง (เช่น รักแรก) หรือวางลิงก์ YouTube..." class="flex-1 px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-rose-500" />
+          <button type="submit" id="btn-youtube-fetch" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow transition shrink-0 flex items-center gap-1.5">
+            <i data-lucide="search" class="w-4 h-4"></i>
+            <span>ค้นหา / ดึง MV</span>
+          </button>
+        </form>
+        <div id="youtube-search-results" class="hidden mt-3 max-h-60 overflow-y-auto space-y-2 pr-1"></div>
+      </section>
+
+      <!-- Playlist / Queue Management Card -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex-1 flex flex-col min-h-[300px]">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h2 class="font-semibold text-base">คิวเพลงคาราโอเกะ</h2>
+            <span id="queue-count" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-violet-500/15 text-violet-600 dark:text-violet-400">0 เพลง</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-repeat-mode" title="โหมดเล่นวนซ้ำ" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
+              วนซ้ำ: ปิด
+            </button>
+            <button id="btn-auto-next" title="เล่นต่อเนื่องอัตโนมัติ" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+              เล่นต่อเนื่อง: เปิด
+            </button>
+            <button id="btn-clear-queue" title="ล้างคิวทั้งหมด" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition">
+              ล้างคิว
+            </button>
+          </div>
+        </div>
+
+        <div class="relative mb-3">
+          <input id="search-queue" type="text" placeholder="ค้นหาชื่อเพลงในคิว..." class="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-violet-500" />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+        </div>
+
+        <div id="queue-list" class="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[340px]">
+          <div id="queue-empty" class="h-44 flex flex-col items-center justify-center text-center p-4 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">ยังไม่มีเพลงในคิว</p>
+            <p class="text-xs text-slate-400 dark:text-slate-500 mb-3">วางลิงก์ YouTube ด้านบน หรือเลือกไฟล์ .MP3 / .MP4 จากเครื่อง</p>
+            <label for="file-input" class="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-medium bg-violet-600 text-white hover:bg-violet-500 transition">
+              เลือกไฟล์เพลงจากเครื่อง
+            </label>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN: Karaoke Lyrics Stage & Tap-to-Sync Studio -->
+    <div id="lyrics-stage-card" class="md:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden min-h-[520px]">
+
+      <!-- Stage Top Toolbar (Clean: Title + Fullscreen) -->
+      <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/90">
+        <h3 id="stage-song-title" class="text-sm sm:text-base font-bold truncate text-slate-900 dark:text-white">
+          เลือกเพลงจากคิว หรือค้นหา YouTube ด้านบน
+        </h3>
+        <button id="btn-fullscreen" title="ขยายเต็มจอ" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+          </svg>
+        </button>
+      </div>
+      <!-- Hidden compatibility elements -->
+      <div class="hidden">
+        <button id="tab-sing"></button><button id="tab-search"></button><button id="tab-edit"></button>
+        <button id="btn-offset-minus-3"></button><button id="btn-offset-minus-big"></button><button id="btn-offset-minus"></button>
+        <button id="btn-offset-reset"></button><button id="btn-offset-plus"></button><button id="btn-offset-plus-big"></button>
+        <span id="stage-song-status"></span>
+      </div>
+
+      <!-- TAB 1: SINGING KARAOKE LYRICS VIEW (with MV Video Background) -->
+      <div id="view-sing" class="flex-1 flex flex-col justify-between p-4 sm:p-6 bg-black text-white relative overflow-hidden">
+        <!-- Unified Video/Audio Element (Plays MV in background) -->
+        <video id="audio-player" crossorigin="anonymous" playsinline class="hidden absolute inset-0 w-full h-full object-contain bg-black pointer-events-none"></video>
+
+        <!-- Scrollable Lyrics Display Area -->
+        <div id="lyrics-container" class="relative z-10 flex-1 overflow-y-auto my-2 px-2 py-8 flex flex-col items-center text-center space-y-5 scroll-smooth max-h-[360px] lg:max-h-[430px]"></div>
+
+        <!-- Bottom Player Transport Controls -->
+        <div class="relative z-10 pt-3 border-t border-white/10 space-y-2.5">
+          <div class="flex items-center gap-3 text-xs font-mono text-slate-300">
+            <span id="time-current">00:00</span>
+            <input id="seek-bar" type="range" min="0" max="100" step="0.1" value="0" class="flex-1 bg-white/20 rounded-lg" />
+            <span id="time-total">00:00</span>
+          </div>
+
+          <div class="flex items-center justify-center gap-4">
+            <button id="btn-prev" title="เพลงก่อนหน้า" class="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 16.811c0 .864-.933 1.405-1.683.977l-7.108-4.062a1.125 1.125 0 010-1.953l7.108-4.062A1.125 1.125 0 0121 8.688v8.123zM11.25 16.811c0 .864-.933 1.405-1.683.977l-7.108-4.062a1.125 1.125 0 010-1.953L9.567 7.71a1.125 1.125 0 011.683.977v8.123z" />
+              </svg>
+            </button>
+
+            <button id="btn-play-pause" title="เล่น / หยุดชั่วคราว" class="w-12 h-12 rounded-full bg-gradient-to-r from-pink-500 to-violet-600 hover:from-pink-400 hover:to-violet-500 text-white flex items-center justify-center shadow-lg shadow-pink-500/30 transition transform active:scale-95">
+              <svg id="icon-play" class="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <svg id="icon-pause" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+              </svg>
+            </button>
+
+            <button id="btn-next" title="เพลงถัดไป" class="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 8.688c0-.864.933-1.405 1.683-.977l7.108 4.062a1.125 1.125 0 010 1.953l-7.108 4.062A1.125 1.125 0 013 16.81V8.688zM12.75 8.688c0-.864.933-1.405 1.683-.977l7.108 4.062a1.125 1.125 0 010 1.953l-7.108 4.062a1.125 1.125 0 01-1.683-.977V8.688z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ONLINE LYRICS SEARCH (LRCLIB API) -->
+      <div id="view-search" class="hidden flex-1 flex-col p-4 sm:p-5 gap-4 overflow-y-auto">
+        <div class="bg-gradient-to-r from-emerald-500/10 via-violet-500/10 to-pink-500/10 border border-emerald-500/25 rounded-2xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div>
+              <h3 class="font-semibold text-sm sm:text-base text-emerald-600 dark:text-emerald-300 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>ค้นหาเนื้อเพลงซิงก์อัตโนมัติ (LRCLIB Database)</span>
+              </h3>
+              <p class="text-xs text-slate-600 dark:text-slate-400">พิมพ์ชื่อเพลงหรือชื่อศิลปิน (รองรับทั้งเพลงไทยและสากล) เพื่อดึงเนื้อร้องซิงก์เวลา .LRC ทันที</p>
+            </div>
+            <button id="btn-auto-fetch-current" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>ดึงให้เพลงปัจจุบัน</span>
+            </button>
+          </div>
+
+          <form id="lrclib-search-form" class="flex gap-2 mt-3">
+            <div class="relative flex-1">
+              <input id="lrclib-query-input" type="text" placeholder="เช่น รักแรก - Nont Tanont, Shape of You, คู่คอง..." class="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500" />
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+            </div>
+            <button type="submit" id="btn-lrclib-submit" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow transition shrink-0">
+              ค้นหาเนื้อเพลง
+            </button>
+          </form>
+        </div>
+
+        <div id="lrclib-results-container" class="flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[380px]">
+          <div class="h-44 flex flex-col items-center justify-center text-center p-4 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-slate-400">
+            <i data-lucide="music-2" class="w-8 h-8 mb-2 opacity-60"></i>
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-300">พิมพ์ชื่อเพลงหรือศิลปินด้านบนเพื่อค้นหา</p>
+            <p class="text-xs mt-1">ระบบรองรับเนื้อเพลงแบบซิงก์เวลาอัตโนมัติ <span class="text-emerald-400 font-semibold">[SYNCED]</span> และเนื้อธรรมดา <span class="text-amber-400 font-semibold">[PLAIN]</span></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: LYRICS EDITOR & TAP-TO-SYNC STUDIO -->
+      <div id="view-edit" class="hidden flex-1 flex-col p-4 sm:p-5 gap-4 overflow-y-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-violet-500/10 border border-violet-500/20 rounded-xl p-3">
+          <div>
+            <h3 class="font-semibold text-sm text-violet-600 dark:text-violet-300">สตูดิโอสร้างเนื้อเพลงซิงก์ (.LRC)</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-400">วางเนื้อเพลงด้านล่าง แล้วกดเริ่มเคาะจังหวะ (Tap Sync) ตามเสียงร้อง</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-start-tap" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-500 text-white shadow transition">
+              ⏱️ เริ่มโหมดเคาะจังหวะ
+            </button>
+            <button id="btn-download-lrc" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition">
+              💾 ดาวน์โหลดไฟล์ .LRC
+            </button>
+          </div>
+        </div>
+
+        <div id="tap-sync-panel" class="hidden bg-slate-900 text-white rounded-xl p-4 border border-pink-500/40 space-y-3">
+          <div class="flex items-center justify-between text-xs text-slate-300">
+            <span>บรรทัดถัดไปที่รอเคาะจังหวะ (<span id="tap-progress">0/0</span>):</span>
+            <button id="btn-stop-tap" class="text-rose-400 hover:underline">ปิดโหมดเคาะจังหวะ</button>
+          </div>
+          <div id="tap-next-line-preview" class="p-3 rounded-lg bg-white/10 text-center font-semibold text-base sm:text-lg text-pink-300">
+            -- จบเนื้อเพลงแล้ว --
+          </div>
+          <button id="btn-tap-beat" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-pink-600 to-violet-600 hover:from-pink-500 hover:to-violet-500 font-bold text-sm sm:text-base shadow-lg active:scale-[0.99] transition">
+            👇 กดปุ่มนี้ (หรือกด Spacebar) เมื่อขึ้นบรรทัดนี้
+          </button>
+        </div>
+
+        <div class="flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <span>เนื้อเพลง (รองรับทั้งข้อความธรรมดา และรูปแบบ [mm:ss.xx] เนื้อเพลง)</span>
+            <button id="btn-apply-lyrics" class="px-3 py-1 rounded-lg bg-violet-600 text-white font-medium hover:bg-violet-500 transition">
+              ✓ บันทึกและแสดงบนหน้าจอ
+            </button>
+          </div>
+          <textarea id="lyrics-textarea" rows="11" placeholder="วางเนื้อเพลงที่นี่บรรทัดละ 1 ท่อน..." class="w-full flex-1 p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-sm leading-relaxed focus:outline-none focus:border-violet-500 font-mono"></textarea>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const state = {
+      playlist: [],
+      currentIndex: -1,
+      isPlaying: false,
+      autoNext: true,
+      repeatMode: 'off',
+      vocalCutEnabled: true,
+      vocalCutStrength: 1.0,
+      bassPreserveLevel: 1.0,
+      deReverbLevel: 0.90,
+      playbackRate: 1.0,
+      masterVolume: 0.9,
+      lyricOffset: -3.0,
+      activeLyricIndex: -1,
+      tapMode: false,
+      tapLines: [],
+      tapCursor: 0,
+      tapResultLrc: []
+    };
+
+    const audioEl = document.getElementById('audio-player');
+    const fileInput = document.getElementById('file-input');
+    const dropOverlay = document.getElementById('drop-overlay');
+    const toastContainer = document.getElementById('toast-container');
+
+    const btnVocalToggle = document.getElementById('btn-vocal-toggle');
+    const vocalStatusDot = document.getElementById('vocal-status-dot');
+    const vocalStatusText = document.getElementById('vocal-status-text');
+    const trackTitleMini = document.getElementById('track-title-mini');
+    const dspModeBadge = document.getElementById('dsp-mode-badge');
+
+    const sliderVocalCut = document.getElementById('slider-vocal-cut');
+    const valVocalCut = document.getElementById('val-vocal-cut');
+    const sliderBass = document.getElementById('slider-bass');
+    const valBass = document.getElementById('val-bass');
+    const sliderDereverb = document.getElementById('slider-dereverb');
+    const valDereverb = document.getElementById('val-dereverb');
+    const sliderSpeed = document.getElementById('slider-speed');
+    const valSpeed = document.getElementById('val-speed');
+    const sliderVolume = document.getElementById('slider-volume');
+    const valVolume = document.getElementById('val-volume');
+
+    const queueCountEl = document.getElementById('queue-count');
+    const searchQueueEl = document.getElementById('search-queue');
+    const queueListEl = document.getElementById('queue-list');
+    const queueEmptyEl = document.getElementById('queue-empty');
+
+    const tabSing = document.getElementById('tab-sing');
+    const tabSearch = document.getElementById('tab-search');
+    const tabEdit = document.getElementById('tab-edit');
+    const viewSing = document.getElementById('view-sing');
+    const viewSearch = document.getElementById('view-search');
+    const viewEdit = document.getElementById('view-edit');
+
+    const valOffset = document.getElementById('btn-offset-reset');
+    const stageSongStatus = document.getElementById('stage-song-status');
+    const stageSongTitle = document.getElementById('stage-song-title');
+    const lyricsContainer = document.getElementById('lyrics-container');
+
+    const timeCurrentEl = document.getElementById('time-current');
+    const timeTotalEl = document.getElementById('time-total');
+    const seekBar = document.getElementById('seek-bar');
+    const btnPlayPause = document.getElementById('btn-play-pause');
+    const iconPlay = document.getElementById('icon-play');
+    const iconPause = document.getElementById('icon-pause');
+
+    const lrclibSearchForm = document.getElementById('lrclib-search-form');
+    const lrclibQueryInput = document.getElementById('lrclib-query-input');
+    const lrclibResultsContainer = document.getElementById('lrclib-results-container');
+
+    const tapSyncPanel = document.getElementById('tap-sync-panel');
+    const tapProgressEl = document.getElementById('tap-progress');
+    const tapNextLinePreview = document.getElementById('tap-next-line-preview');
+    const lyricsTextarea = document.getElementById('lyrics-textarea');
+
+    const youtubeForm = document.getElementById('youtube-form');
+    const youtubeUrlInput = document.getElementById('youtube-url-input');
+    const btnYoutubeFetch = document.getElementById('btn-youtube-fetch');
+    const youtubeSearchResults = document.getElementById('youtube-search-results');
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-slate-900/95 border-violet-500/40 text-white',
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+        warn: 'bg-amber-950/95 border-amber-500/50 text-amber-100',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium backdrop-blur-md transition-all duration-300 transform translate-x-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(16px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    window.switchStageTab = function(tabName) {
+      const activeClass = 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-violet-600 dark:text-white shadow-sm transition flex items-center gap-1.5';
+      const inactiveClass = 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5';
+
+      tabSing.className = tabName === 'sing' ? activeClass : inactiveClass;
+      tabSearch.className = tabName === 'search' ? activeClass : inactiveClass;
+      tabEdit.className = tabName === 'edit' ? activeClass : inactiveClass;
+
+      viewSing.classList.toggle('hidden', tabName !== 'sing');
+      viewSing.classList.toggle('flex', tabName === 'sing');
+
+      viewSearch.classList.toggle('hidden', tabName !== 'search');
+      viewSearch.classList.toggle('flex', tabName === 'search');
+
+      viewEdit.classList.toggle('hidden', tabName !== 'edit');
+      viewEdit.classList.toggle('flex', tabName === 'edit');
+    };
+
+    if (window.lucide) {
+      window.lucide.createIcons();
+    }
+
+    // ==========================================
+    // YOUTUBE MV SEARCH & DOWNLOADER
+    // ==========================================
+    window.downloadYouTubeMV = async function(url) {
+      btnYoutubeFetch.disabled = true;
+      btnYoutubeFetch.innerHTML = `<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>กำลังดึง MV...</span>`;
+      showToast('กำลังดาวน์โหลด MV จาก YouTube (อาจใช้เวลาสักครู่)...', 'info');
+
+      try {
+        const res = await fetch('/api/youtube', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'ดาวน์โหลดไม่สำเร็จ');
+
+        const cleanTitle = cleanSearchQuery(data.title);
+        const trackObj = {
+          id: 'yt-' + Date.now(),
+          name: data.filename,
+          baseName: data.title,
+          title: cleanTitle,
+          artist: data.artist || '',
+          url: data.url,
+          lyricsRaw: '',
+          lyricsParsed: [],
+          lyricsSource: '',
+          lyricOffset: -3.0,
+          isDemo: false,
+          isVideo: true,
+          autoFetched: false
+        };
+
+        state.playlist.push(trackObj);
+        renderQueue();
+        youtubeUrlInput.value = '';
+        youtubeSearchResults.classList.add('hidden');
+        youtubeSearchResults.innerHTML = '';
+        showToast(`ดึง MV "${data.title}" สำเร็จ!`, 'success');
+
+        if (state.currentIndex === -1) {
+          playTrackAtIndex(state.playlist.length - 1);
+        } else {
+          autoFetchLyricsForTrack(trackObj, true);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'เกิดข้อผิดพลาดในการดึง YouTube', 'error');
+      } finally {
+        btnYoutubeFetch.disabled = false;
+        btnYoutubeFetch.innerHTML = `<i data-lucide="search" class="w-4 h-4"></i><span>ค้นหา / ดึง MV</span>`;
+        if (window.lucide) window.lucide.createIcons();
+      }
+    };
+
+    youtubeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = youtubeUrlInput.value.trim();
+      if (!input) return;
+
+      // If user pasted a URL, download directly
+      if (/^https?:\/\//i.test(input)) {
+        await window.downloadYouTubeMV(input);
+        return;
+      }
+
+      // Otherwise, search YouTube by keyword
+      btnYoutubeFetch.disabled = true;
+      btnYoutubeFetch.innerHTML = `<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>กำลังค้นหา...</span>`;
+      youtubeSearchResults.classList.remove('hidden');
+      youtubeSearchResults.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">กำลังค้นหา "${escapeHTML(input)}" บน YouTube...</p>`;
+
+      try {
+        const res = await fetch(`/api/youtube/search?q=${encodeURIComponent(input)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'ค้นหาไม่สำเร็จ');
+
+        const results = data.results || [];
+        if (results.length === 0) {
+          youtubeSearchResults.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">ไม่พบผลลัพธ์สำหรับ "${escapeHTML(input)}"</p>`;
+          return;
+        }
+
+        youtubeSearchResults.innerHTML = results.map(item => `
+          <div class="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 hover:border-rose-500/50 transition">
+            <img src="${escapeHTML(item.thumbnail)}" alt="" class="w-16 h-10 object-cover rounded-lg shrink-0 bg-slate-900" />
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-semibold truncate text-slate-800 dark:text-slate-100">${escapeHTML(item.title)}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHTML(item.channel)} ${item.duration ? `• ${formatTime(item.duration)}` : ''}</p>
+            </div>
+            <button type="button" onclick="downloadYouTubeMV('${escapeHTML(item.url)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">
+              เลือก MV
+            </button>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error(err);
+        youtubeSearchResults.innerHTML = `<p class="text-xs text-rose-400 text-center py-3">${escapeHTML(err.message || 'ค้นหาไม่สำเร็จ')}</p>`;
+      } finally {
+        btnYoutubeFetch.disabled = false;
+        btnYoutubeFetch.innerHTML = `<i data-lucide="search" class="w-4 h-4"></i><span>ค้นหา / ดึง MV</span>`;
+        if (window.lucide) window.lucide.createIcons();
+      }
+    });
+
+    // ==========================================
+    // WEB AUDIO API - TRUE MID-SIDE (M/S) VOCAL REMOVER
+    // ==========================================
+    let audioCtx = null;
+    let sourceNode = null;
+    let splitterNode = null;
+    let mergerNode = null;
+    let midGainL = null, midGainR = null;
+    let sideGainL = null, sideGainR = null;
+    let midBus = null, sideBus = null;
+    let midBassLPF = null, midBassGain = null;
+    let midVocalBypassGain = null, midVocalNotchFilter = null, midPresenceCutFilter = null, midProcessedBus = null;
+    let sideHighPass = null, sideAirShelf = null, sideOutGain = null;
+    let decodeMidToL = null, decodeMidToR = null, decodeSideToL = null, decodeSideToR = null;
+    let limiterNode = null, masterGainNode = null, analyserNode = null;
+    let isAudioGraphInitialized = false;
+
+    function initAudioGraph() {
+      if (isAudioGraphInitialized) {
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return;
+      }
+
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+
+        sourceNode = audioCtx.createMediaElementSource(audioEl);
+        splitterNode = audioCtx.createChannelSplitter(2);
+        mergerNode = audioCtx.createChannelMerger(2);
+
+        midGainL = audioCtx.createGain(); midGainL.gain.value = 0.5;
+        midGainR = audioCtx.createGain(); midGainR.gain.value = 0.5;
+        midBus = audioCtx.createGain();
+
+        sideGainL = audioCtx.createGain(); sideGainL.gain.value = 0.5;
+        sideGainR = audioCtx.createGain(); sideGainR.gain.value = -0.5;
+        sideBus = audioCtx.createGain();
+
+        sourceNode.connect(splitterNode);
+        splitterNode.connect(midGainL, 0);
+        splitterNode.connect(midGainR, 1);
+        midGainL.connect(midBus);
+        midGainR.connect(midBus);
+
+        splitterNode.connect(sideGainL, 0);
+        splitterNode.connect(sideGainR, 1);
+        sideGainL.connect(sideBus);
+        sideGainR.connect(sideBus);
+
+        midBassLPF = audioCtx.createBiquadFilter();
+        midBassLPF.type = 'lowpass';
+        midBassLPF.frequency.value = 170;
+        midBassLPF.Q.value = 0.707;
+        midBassGain = audioCtx.createGain();
+
+        midVocalBypassGain = audioCtx.createGain();
+        midVocalNotchFilter = audioCtx.createBiquadFilter();
+        midVocalNotchFilter.type = 'highpass';
+        midVocalNotchFilter.frequency.value = 170;
+        midVocalNotchFilter.Q.value = 0.707;
+
+        midPresenceCutFilter = audioCtx.createBiquadFilter();
+        midPresenceCutFilter.type = 'peaking';
+        midPresenceCutFilter.frequency.value = 1100;
+        midPresenceCutFilter.Q.value = 0.65;
+        midPresenceCutFilter.gain.value = -14.0;
+
+        midProcessedBus = audioCtx.createGain();
+
+        midBus.connect(midBassLPF);
+        midBassLPF.connect(midBassGain);
+        midBassGain.connect(midProcessedBus);
+
+        midBus.connect(midVocalNotchFilter);
+        midVocalNotchFilter.connect(midPresenceCutFilter);
+        midPresenceCutFilter.connect(midVocalBypassGain);
+        midVocalBypassGain.connect(midProcessedBus);
+
+        sideHighPass = audioCtx.createBiquadFilter();
+        sideHighPass.type = 'highpass';
+        sideHighPass.frequency.value = 110;
+
+        sideAirShelf = audioCtx.createBiquadFilter();
+        sideAirShelf.type = 'highshelf';
+        sideAirShelf.frequency.value = 7500;
+        sideAirShelf.gain.value = 1.5;
+
+        sideOutGain = audioCtx.createGain();
+
+        sideBus.connect(sideHighPass);
+        sideHighPass.connect(sideAirShelf);
+        sideAirShelf.connect(sideOutGain);
+
+        decodeMidToL = audioCtx.createGain(); decodeMidToL.gain.value = 1.0;
+        decodeMidToR = audioCtx.createGain(); decodeMidToR.gain.value = 1.0;
+        decodeSideToL = audioCtx.createGain(); decodeSideToL.gain.value = 1.0;
+        decodeSideToR = audioCtx.createGain(); decodeSideToR.gain.value = -1.0;
+
+        midProcessedBus.connect(decodeMidToL);
+        midProcessedBus.connect(decodeMidToR);
+        sideOutGain.connect(decodeSideToL);
+        sideOutGain.connect(decodeSideToR);
+
+        decodeMidToL.connect(mergerNode, 0, 0);
+        decodeSideToL.connect(mergerNode, 0, 0);
+        decodeMidToR.connect(mergerNode, 0, 1);
+        decodeSideToR.connect(mergerNode, 0, 1);
+
+        limiterNode = audioCtx.createDynamicsCompressor();
+        limiterNode.threshold.value = -2.0;
+        limiterNode.knee.value = 6.0;
+        limiterNode.ratio.value = 6.0;
+        limiterNode.attack.value = 0.003;
+        limiterNode.release.value = 0.12;
+
+        masterGainNode = audioCtx.createGain();
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 128;
+
+        mergerNode.connect(limiterNode);
+        limiterNode.connect(masterGainNode);
+        masterGainNode.connect(analyserNode);
+        analyserNode.connect(audioCtx.destination);
+
+        isAudioGraphInitialized = true;
+        updateDSPParameters();
+        startVisualizer();
+      } catch (err) {
+        console.error('Web Audio API init error:', err);
+        showToast('เบราว์เซอร์จำกัดระบบเสียง กรุณากดเล่นอีกครั้ง', 'warn');
+      }
+    }
+
+    function updateDSPParameters() {
+      if (!isAudioGraphInitialized) return;
+
+      const now = audioCtx.currentTime;
+      masterGainNode.gain.setTargetAtTime(state.masterVolume, now, 0.02);
+
+      const clarity = state.deReverbLevel;
+      const airGainDb = -4.0 + clarity * 6.5;
+      sideAirShelf.gain.setTargetAtTime(airGainDb, now, 0.03);
+
+      if (state.vocalCutEnabled) {
+        const strength = state.vocalCutStrength;
+        const centerVocalLevel = Math.max(0, 1.0 - strength);
+        midVocalBypassGain.gain.setTargetAtTime(centerVocalLevel, now, 0.03);
+        midPresenceCutFilter.gain.setTargetAtTime(-16.0 * strength, now, 0.03);
+        midBassGain.gain.setTargetAtTime(state.bassPreserveLevel, now, 0.03);
+        const sideBoost = 1.0 + strength * (0.15 + clarity * 0.25);
+        sideOutGain.gain.setTargetAtTime(sideBoost, now, 0.03);
+      } else {
+        midVocalBypassGain.gain.setTargetAtTime(1.0, now, 0.03);
+        midPresenceCutFilter.gain.setTargetAtTime(0.0, now, 0.03);
+        midBassGain.gain.setTargetAtTime(1.0, now, 0.03);
+        sideOutGain.gain.setTargetAtTime(1.0, now, 0.03);
+      }
+    }
+
+    function startVisualizer() {
+      const canvas = document.getElementById('visualizer-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width * window.devicePixelRatio;
+        canvas.height = rect.height * window.devicePixelRatio;
+      }
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      const bufferLength = analyserNode.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+
+      function draw() {
+        requestAnimationFrame(draw);
+        analyserNode.getByteFrequencyData(dataArray);
+
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const barCount = 36;
+        const step = Math.floor(bufferLength / barCount);
+        const barWidth = (w / barCount) * 0.68;
+        const gap = (w / barCount) * 0.32;
+
+        for (let i = 0; i < barCount; i++) {
+          const val = dataArray[i * step] || 0;
+          const percent = val / 255;
+          const barHeight = Math.max(4, percent * (h * 0.78));
+          const x = i * (barWidth + gap) + gap / 2;
+          const y = h - barHeight;
+
+          const grad = ctx.createLinearGradient(0, y, 0, h);
+          if (state.vocalCutEnabled) {
+            grad.addColorStop(0, '#ec4899');
+            grad.addColorStop(1, '#8b5cf6');
+          } else {
+            grad.addColorStop(0, '#38bdf8');
+            grad.addColorStop(1, '#6366f1');
+          }
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.roundRect(x, y, barWidth, barHeight, 4);
+          ctx.fill();
+        }
+      }
+      draw();
+    }
+
+    function generateDemoKaraokeTrack() {
+      showToast('กำลังสร้างเพลงทดสอบสังเคราะห์ (Stereo + เสียงร้องจำลอง)...', 'info');
+
+      const sampleRate = 44100;
+      const duration = 24;
+      const totalSamples = sampleRate * duration;
+      const numChannels = 2;
+
+      const buffer = new ArrayBuffer(44 + totalSamples * numChannels * 2);
+      const view = new DataView(buffer);
+
+      function writeString(offset, str) {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      }
+
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + totalSamples * numChannels * 2, true);
+      writeString(8, 'WAVE');
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * 2, true);
+      view.setUint16(32, numChannels * 2, true);
+      view.setUint16(34, 16, true);
+      writeString(36, 'data');
+      view.setUint32(40, totalSamples * numChannels * 2, true);
+
+      const chords = [
+        [261.63, 329.63, 392.00, 130.81],
+        [196.00, 246.94, 293.66, 98.00],
+        [220.00, 261.63, 329.63, 110.00],
+        [174.61, 220.00, 261.63, 87.31]
+      ];
+
+      const melodyNotes = [
+        523.25, 587.33, 659.25, 523.25,
+        587.33, 659.25, 783.99, 659.25,
+        659.25, 587.33, 523.25, 440.00,
+        523.25, 587.33, 523.25, 0
+      ];
+
+      let offset = 44;
+      for (let i = 0; i < totalSamples; i++) {
+        const t = i / sampleRate;
+        const barIndex = Math.floor(t / 3) % 4;
+        const chord = chords[barIndex];
+
+        const beatPhase = (t % 0.5) / 0.5;
+        const bassEnv = Math.exp(-beatPhase * 5);
+        const chordEnv = 0.6 + 0.4 * Math.sin(t * Math.PI * 2);
+
+        const bass = Math.sin(2 * Math.PI * chord[3] * t) * 0.28 * bassEnv;
+        const padLeft = (Math.sin(2 * Math.PI * chord[0] * t) + 0.6 * Math.sin(2 * Math.PI * chord[1] * t)) * 0.14 * chordEnv;
+        const padRight = (Math.sin(2 * Math.PI * chord[2] * t) + 0.6 * Math.sin(2 * Math.PI * (chord[1] * 1.004) * t)) * 0.14 * chordEnv;
+
+        const noteIdx = Math.floor(t / 0.75) % melodyNotes.length;
+        const vFreq = melodyNotes[noteIdx];
+        const notePhase = (t % 0.75) / 0.75;
+        const vocalEnv = vFreq > 0 ? Math.sin(Math.min(1, notePhase * 6) * (Math.PI / 2)) * Math.exp(-notePhase * 1.2) : 0;
+        const vibrato = 1 + 0.008 * Math.sin(2 * Math.PI * 5.5 * t);
+        const leadVocal = vFreq > 0
+          ? (Math.sin(2 * Math.PI * vFreq * vibrato * t) + 0.35 * Math.sin(2 * Math.PI * vFreq * 2 * vibrato * t)) * 0.26 * vocalEnv
+          : 0;
+
+        let left = Math.max(-0.95, Math.min(0.95, bass + padLeft + leadVocal));
+        let right = Math.max(-0.95, Math.min(0.95, bass + padRight + leadVocal));
+
+        view.setInt16(offset, left * 32767, true);
+        view.setInt16(offset + 2, right * 32767, true);
+        offset += 4;
+      }
+
+      const blob = new Blob([buffer], { type: 'audio/wav' });
+      const url = URL.createObjectURL(blob);
+
+      const demoLrc = `[00:00.00] 🎵 ดนตรีอินโทร... ลองกดเปิด/ปิดปุ่ม "ตัดเสียงร้อง" ด้านซ้ายดูครับ
+[00:03.00] ทดสอบเสียงร้องจำลอง ท่อนที่หนึ่ง (เสียงร้องจะหายไปเมื่อเปิด Vocal Cut)
+[00:06.00] แต่เสียงเบสและคอร์ดดนตรีสเตอริโอ ยังคงดังชัดเจน
+[00:09.00] ร้องคาราโอเกะไปด้วยกัน ทดสอบจังหวะและเนื้อเพลงซิงก์
+[00:12.00] ลองปรับตัวเลื่อน "ระดับการตัดเสียงร้อง" หรือ "ชดเชยเสียงเบส"
+[00:15.00] หรืออัปโหลดไฟล์ MP3/MP4 ของคุณเข้ามาเล่นต่อเนื่องหลายเพลงได้เลย
+[00:18.00] ท่อนจบเพลงตัวอย่าง ขอบคุณที่ร่วมทดสอบ Karaoke Studio Pro
+[00:21.50] ✨ จบเพลงตัวอย่าง ✨`;
+
+      const demoTrack = {
+        id: 'demo-' + Date.now(),
+        name: 'Demo Track - ทดสอบตัดเสียงร้อง & ซิงก์เนื้อ.wav',
+        baseName: 'Demo Track - ทดสอบตัดเสียงร้อง',
+        title: 'Demo Track - ทดสอบตัดเสียงร้อง',
+        artist: 'Karaoke Studio Pro',
+        url: url,
+        lyricsRaw: demoLrc,
+        lyricsParsed: parseLRC(demoLrc),
+        lyricsSource: 'SYNCED',
+        lyricOffset: -3.0,
+        isDemo: true,
+        isVideo: false,
+        autoFetched: true
+      };
+
+      state.playlist.push(demoTrack);
+      renderQueue();
+      playTrackAtIndex(state.playlist.length - 1);
+      showToast('โหลดเพลงทดสอบเรียบร้อย! ลองสลับปุ่ม "ตัดเสียงร้อง" เพื่อฟังความต่าง', 'success');
+    }
+
+    function getBaseName(filename) {
+      return filename.replace(/\.[^/.]+$/, '').trim();
+    }
+
+    function cleanSearchQuery(rawName) {
+      return rawName
+        .replace(/^\d+[\s._-]+/, '')
+        .replace(/\[.*?\]|\(.*?\)/g, ' ')
+        .replace(/official\s*(mv|video|audio|lyrics?)/gi, '')
+        .replace(/[_]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function readAudioID3Tags(file) {
+      return new Promise((resolve) => {
+        if (!window.jsmediatags || file.type.startsWith('video/')) {
+          resolve({});
+          return;
+        }
+        window.jsmediatags.read(file, {
+          onSuccess: (tag) => {
+            const tags = tag.tags || {};
+            let embeddedLyrics = '';
+            if (tags.lyrics) {
+              embeddedLyrics = typeof tags.lyrics === 'string' ? tags.lyrics : (tags.lyrics.lyrics || '');
+            } else if (tags.USLT && tags.USLT.data) {
+              embeddedLyrics = tags.USLT.data.lyrics || '';
+            }
+            resolve({
+              title: tags.title ? String(tags.title).trim() : '',
+              artist: tags.artist ? String(tags.artist).trim() : '',
+              embeddedLyrics: embeddedLyrics.trim()
+            });
+          },
+          onError: () => resolve({})
+        });
+      });
+    }
+
+    async function autoFetchLyricsForTrack(track, silent = false) {
+      if (!track || track.isDemo) return;
+      const query = (track.title && track.artist)
+        ? `${track.title} ${track.artist}`
+        : (track.title || cleanSearchQuery(track.baseName));
+      if (!query) return;
+
+      try {
+        if (!silent) showToast(`กำลังค้นหาเนื้อเพลง "${query}" อัตโนมัติ...`, 'info');
+        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`);
+        if (!res.ok) throw new Error('LRCLIB API error');
+        const results = await res.json();
+
+        if (Array.isArray(results) && results.length > 0) {
+          const bestMatch = results.find(r => r.syncedLyrics && r.syncedLyrics.trim()) ||
+                            results.find(r => r.plainLyrics && r.plainLyrics.trim());
+
+          if (bestMatch) {
+            const chosenLyrics = bestMatch.syncedLyrics || bestMatch.plainLyrics;
+            const sourceType = bestMatch.syncedLyrics ? 'SYNCED' : 'PLAIN';
+
+            track.lyricsRaw = chosenLyrics;
+            track.lyricsParsed = parseLRC(chosenLyrics);
+            track.lyricsSource = sourceType;
+            track.autoFetched = true;
+
+            renderQueue();
+            if (state.playlist[state.currentIndex]?.id === track.id) {
+              renderLyricsStage();
+              lyricsTextarea.value = track.lyricsRaw;
+            }
+            showToast(
+              `พบเนื้อเพลง "${bestMatch.trackName}" (${sourceType === 'SYNCED' ? 'ซิงก์เวลาอัตโนมัติ' : 'เนื้อเพลงธรรมดา'})`,
+              'success'
+            );
+            return true;
+          }
+        }
+        if (!silent) {
+          showToast(`ไม่พบเนื้อเพลงอัตโนมัติสำหรับ "${query}" ลองค้นหาด้วยตนเองในแท็บค้นหา`, 'warn');
+        }
+      } catch (err) {
+        console.warn('Auto-fetch lyrics failed:', err);
+      }
+      return false;
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList);
+      if (!files.length) return;
+
+      const mediaFiles = [];
+      const lrcFiles = [];
+
+      files.forEach(file => {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.lrc')) {
+          lrcFiles.push(file);
+        } else if (file.type.startsWith('audio/') || file.type.startsWith('video/') || /\.(mp3|mp4|wav|ogg|m4a|flac|aac|webm)$/i.test(lower)) {
+          mediaFiles.push(file);
+        }
+      });
+
+      const lrcMap = new Map();
+      for (const lrcFile of lrcFiles) {
+        try {
+          const text = await lrcFile.text();
+          lrcMap.set(getBaseName(lrcFile.name).toLowerCase(), text);
+        } catch (e) {
+          console.error('Error reading LRC:', lrcFile.name, e);
+        }
+      }
+
+      let addedCount = 0;
+      let matchedLrcCount = 0;
+      const newlyAddedTracks = [];
+
+      for (const file of mediaFiles) {
+        const baseName = getBaseName(file.name);
+        const isVideo = file.type.startsWith('video/') || /\.(mp4|webm)$/i.test(file.name);
+        const id3 = await readAudioID3Tags(file);
+        const localLrcText = lrcMap.get(baseName.toLowerCase()) || id3.embeddedLyrics || '';
+        const hasTimestamps = /\[\d{1,2}:\d{2}/.test(localLrcText);
+
+        if (localLrcText) matchedLrcCount++;
+
+        const displayTitle = id3.title && id3.artist
+          ? `${id3.title} - ${id3.artist}`
+          : (id3.title || baseName);
+
+        const trackObj = {
+          id: 'track-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          name: file.name,
+          baseName: displayTitle,
+          title: id3.title || '',
+          artist: id3.artist || '',
+          url: URL.createObjectURL(file),
+          lyricsRaw: localLrcText,
+          lyricsParsed: localLrcText ? parseLRC(localLrcText) : [],
+          lyricsSource: localLrcText ? (hasTimestamps ? 'SYNCED' : 'PLAIN') : '',
+          lyricOffset: -3.0,
+          isDemo: false,
+          isVideo: isVideo,
+          autoFetched: Boolean(localLrcText)
+        };
+
+        state.playlist.push(trackObj);
+        newlyAddedTracks.push(trackObj);
+        addedCount++;
+      }
+
+      if (lrcMap.size > 0) {
+        state.playlist.forEach((track, idx) => {
+          const key = track.baseName.toLowerCase();
+          if (lrcMap.has(key)) {
+            track.lyricsRaw = lrcMap.get(key);
+            track.lyricsParsed = parseLRC(track.lyricsRaw);
+            track.lyricsSource = /\[\d{1,2}:\d{2}/.test(track.lyricsRaw) ? 'SYNCED' : 'PLAIN';
+            track.autoFetched = true;
+            matchedLrcCount++;
+            if (idx === state.currentIndex) {
+              renderLyricsStage();
+              lyricsTextarea.value = track.lyricsRaw;
+            }
+          }
+        });
+      }
+
+      renderQueue();
+
+      if (addedCount > 0) {
+        showToast(`เพิ่มเพลงเข้าคิว ${addedCount} เพลง` + (matchedLrcCount > 0 ? ` (พบเนื้อเพลงแล้ว ${matchedLrcCount} เพลง)` : ''), 'success');
+        if (state.currentIndex === -1) {
+          playTrackAtIndex(0);
+        }
+        for (const t of newlyAddedTracks) {
+          if (!t.lyricsRaw) {
+            await autoFetchLyricsForTrack(t, true);
+          }
+        }
+      } else if (matchedLrcCount > 0) {
+        showToast(`อัปเดตเนื้อเพลง .LRC ให้เพลงในคิวเรียบร้อย`, 'success');
+      } else {
+        showToast('ไม่พบไฟล์เพลง (.mp3, .mp4, .wav) หรือไฟล์เนื้อเพลง (.lrc)', 'warn');
+      }
+    }
+
+    function parseLRC(rawText) {
+      if (!rawText || !rawText.trim()) return [];
+      const lines = rawText.split(/\r?\n/);
+      const timeRegex = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+      const result = [];
+      let hasTimestamps = false;
+
+      lines.forEach(line => {
+        const matches = [...line.matchAll(timeRegex)];
+        const text = line.replace(timeRegex, '').trim();
+        if (matches.length > 0) {
+          hasTimestamps = true;
+          matches.forEach(m => {
+            const min = parseInt(m[1], 10);
+            const sec = parseInt(m[2], 10);
+            const msStr = m[3] || '0';
+            const ms = parseInt(msStr.padEnd(3, '0'), 10);
+            const time = min * 60 + sec + ms / 1000;
+            result.push({ time, text: text || '♪ ♪ ♪' });
+          });
+        } else if (text && !/^\[(ar|ti|al|by|offset):/i.test(line.trim())) {
+          result.push({ time: null, text });
+        }
+      });
+
+      if (hasTimestamps) {
+        return result.filter(item => item.time !== null).sort((a, b) => a.time - b.time);
+      }
+      return result;
+    }
+
+    function renderLyricsStage() {
+      const track = state.playlist[state.currentIndex];
+      state.activeLyricIndex = -1;
+
+      if (!track) {
+        audioEl.classList.add('hidden');
+        stageSongTitle.textContent = 'เลือกเพลงจากคิว หรือวางลิงก์ YouTube ด้านซ้าย';
+        lyricsContainer.innerHTML = `
+          <div class="my-auto text-slate-400 max-w-md space-y-3">
+            <div class="text-4xl">🎤</div>
+            <p class="text-base sm:text-lg font-medium text-slate-200">พร้อมสำหรับปาร์ตี้คาราโอเกะ</p>
+            <p class="text-xs sm:text-sm text-slate-400">วางลิงก์ YouTube ด้านซ้าย เพิ่มไฟล์ MP3/MP4 หรือกดปุ่มโหลดเพลงทดสอบด้านบนขวา</p>
+          </div>`;
+        return;
+      }
+
+      audioEl.classList.toggle('hidden', !track.isVideo);
+      stageSongTitle.textContent = track.baseName;
+      lyricsTextarea.value = track.lyricsRaw || '';
+      lrclibQueryInput.value = track.title && track.artist
+        ? `${track.title} ${track.artist}`
+        : cleanSearchQuery(track.baseName);
+
+      if (!track.lyricsParsed || track.lyricsParsed.length === 0) {
+        lyricsContainer.innerHTML = '';
+        return;
+      }
+
+      const isSynced = track.lyricsParsed[0].time !== null;
+      lyricsContainer.innerHTML = track.lyricsParsed.map((line, i) => `
+        <p data-lyric-idx="${i}"
+           onclick="seekToLyric(${i})"
+           class="lyric-line cursor-pointer px-4 py-1.5 rounded-xl max-w-2xl transition-all select-none drop-shadow ${
+             isSynced
+               ? 'text-lg sm:text-2xl font-medium text-slate-300 hover:text-white'
+               : 'text-lg sm:text-xl font-medium text-slate-200'
+           }">
+          ${escapeHTML(line.text)}
+        </p>
+      `).join('');
+    }
+
+    window.seekToLyric = function(idx) {
+      const track = state.playlist[state.currentIndex];
+      if (!track || !track.lyricsParsed[idx] || track.lyricsParsed[idx].time === null) return;
+      audioEl.currentTime = Math.max(0, track.lyricsParsed[idx].time - state.lyricOffset);
+      if (audioEl.paused) togglePlayPause();
+    };
+
+    function syncLyricsHighlight(currentTime) {
+      const track = state.playlist[state.currentIndex];
+      if (!track || !track.lyricsParsed || track.lyricsParsed.length === 0) return;
+      if (track.lyricsParsed[0].time === null) return;
+
+      const adjustedTime = currentTime + state.lyricOffset;
+      let newIdx = -1;
+
+      for (let i = 0; i < track.lyricsParsed.length; i++) {
+        if (adjustedTime >= track.lyricsParsed[i].time) {
+          newIdx = i;
+        } else {
+          break;
+        }
+      }
+
+      if (newIdx !== state.activeLyricIndex) {
+        state.activeLyricIndex = newIdx;
+        const allLines = lyricsContainer.querySelectorAll('[data-lyric-idx]');
+        allLines.forEach((el, idx) => {
+          if (idx === newIdx) {
+            el.className = 'lyric-line lyric-active cursor-pointer px-4 py-2 rounded-xl max-w-2xl text-2xl sm:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-amber-200 to-violet-400';
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else if (idx < newIdx) {
+            el.className = 'lyric-line cursor-pointer px-4 py-1.5 rounded-xl max-w-2xl text-base sm:text-xl font-normal text-slate-400';
+          } else {
+            el.className = 'lyric-line cursor-pointer px-4 py-1.5 rounded-xl max-w-2xl text-lg sm:text-2xl font-medium text-slate-200 hover:text-white';
+          }
+        });
+      }
+    }
+
+    function renderQueue() {
+      const query = searchQueueEl.value.trim().toLowerCase();
+      queueCountEl.textContent = `${state.playlist.length} เพลง`;
+
+      if (state.playlist.length === 0) {
+        queueListEl.innerHTML = '';
+        queueListEl.appendChild(queueEmptyEl);
+        queueEmptyEl.classList.remove('hidden');
+        return;
+      }
+
+      const filtered = state.playlist
+        .map((track, index) => ({ track, index }))
+        .filter(item => item.track.baseName.toLowerCase().includes(query));
+
+      if (filtered.length === 0) {
+        queueListEl.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">ไม่พบเพลงที่ตรงกับ "${escapeHTML(query)}"</p>`;
+        return;
+      }
+
+      queueListEl.innerHTML = filtered.map(({ track, index }) => {
+        const isCurrent = index === state.currentIndex;
+        const hasLrc = track.lyricsParsed && track.lyricsParsed.length > 0;
+        return `
+          <div class="group flex items-center justify-between gap-2 p-2.5 rounded-xl border transition ${
+            isCurrent
+              ? 'bg-gradient-to-r from-violet-600/15 to-pink-600/15 border-pink-500/50 shadow-sm'
+              : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800 hover:border-violet-400/50'
+          }">
+            <button onclick="playTrackAtIndex(${index})" class="flex items-center gap-2.5 flex-1 min-w-0 text-left">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold ${
+                isCurrent
+                  ? 'bg-pink-600 text-white'
+                  : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+              }">
+                ${isCurrent ? '▶' : index + 1}
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-medium truncate ${isCurrent ? 'text-pink-600 dark:text-pink-400 font-semibold' : ''}">
+                  ${escapeHTML(track.baseName)}
+                </p>
+                <div class="flex items-center gap-1.5 mt-0.5">
+                  ${track.isVideo ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-500 font-medium">MV</span>' : ''}
+                  ${hasLrc
+                    ? (track.lyricsSource === 'SYNCED'
+                        ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium">ซิงก์ .LRC</span>'
+                        : '<span class="text-[10px] px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 font-medium">เนื้อธรรมดา</span>')
+                    : '<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400">ไม่มีเนื้อ</span>'}
+                  ${track.isDemo ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-500">Demo</span>' : ''}
+                </div>
+              </div>
+            </button>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="moveTrackUp(${index})" title="เลื่อนขึ้น" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700">▲</button>
+              <button onclick="moveTrackDown(${index})" title="เลื่อนลง" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700">▼</button>
+              <button onclick="removeTrack(${index})" title="ลบออกจากคิว" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.playTrackAtIndex = function(index) {
+      if (index < 0 || index >= state.playlist.length) return;
+      initAudioGraph();
+
+      state.currentIndex = index;
+      const track = state.playlist[index];
+
+      state.lyricOffset = typeof track.lyricOffset === 'number' ? track.lyricOffset : -3.0;
+      updateOffsetDisplay();
+
+      audioEl.src = track.url;
+      audioEl.playbackRate = state.playbackRate;
+      trackTitleMini.textContent = track.baseName;
+      stageSongStatus.textContent = `กำลังเล่นเพลงที่ ${index + 1} จาก ${state.playlist.length}`;
+
+      renderQueue();
+      renderLyricsStage();
+
+      if (!track.lyricsRaw && !track.autoFetched) {
+        track.autoFetched = true;
+        autoFetchLyricsForTrack(track, false);
+      }
+
+      audioEl.play().then(() => {
+        state.isPlaying = true;
+        updatePlayPauseUI();
+      }).catch(err => {
+        console.error('Playback error:', err);
+        showToast('กดปุ่มเล่นเพื่อเริ่มเสียง', 'info');
+      });
+    };
+
+    window.moveTrackUp = function(index) {
+      if (index <= 0) return;
+      const temp = state.playlist[index];
+      state.playlist[index] = state.playlist[index - 1];
+      state.playlist[index - 1] = temp;
+      if (state.currentIndex === index) state.currentIndex--;
+      else if (state.currentIndex === index - 1) state.currentIndex++;
+      renderQueue();
+    };
+
+    window.moveTrackDown = function(index) {
+      if (index >= state.playlist.length - 1) return;
+      const temp = state.playlist[index];
+      state.playlist[index] = state.playlist[index + 1];
+      state.playlist[index + 1] = temp;
+      if (state.currentIndex === index) state.currentIndex++;
+      else if (state.currentIndex === index + 1) state.currentIndex--;
+      renderQueue();
+    };
+
+    window.removeTrack = function(index) {
+      const removed = state.playlist.splice(index, 1)[0];
+      if (removed && removed.url && removed.url.startsWith('blob:')) URL.revokeObjectURL(removed.url);
+
+      if (state.playlist.length === 0) {
+        audioEl.pause();
+        audioEl.src = '';
+        state.currentIndex = -1;
+        state.isPlaying = false;
+        updatePlayPauseUI();
+        trackTitleMini.textContent = 'ยังไม่ได้เลือกเพลง';
+        renderLyricsStage();
+      } else if (index === state.currentIndex) {
+        const nextIdx = Math.min(index, state.playlist.length - 1);
+        playTrackAtIndex(nextIdx);
+      } else if (index < state.currentIndex) {
+        state.currentIndex--;
+      }
+      renderQueue();
+    };
+
+    function togglePlayPause() {
+      if (state.playlist.length === 0) {
+        showToast('กรุณาเพิ่มไฟล์เพลง หรือวางลิงก์ YouTube ก่อนครับ', 'warn');
+        return;
+      }
+      if (state.currentIndex === -1) {
+        playTrackAtIndex(0);
+        return;
+      }
+      initAudioGraph();
+      if (audioEl.paused) {
+        audioEl.play();
+        state.isPlaying = true;
+      } else {
+        audioEl.pause();
+        state.isPlaying = false;
+      }
+      updatePlayPauseUI();
+    }
+
+    function updatePlayPauseUI() {
+      if (state.isPlaying) {
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+      } else {
+        iconPlay.classList.remove('hidden');
+        iconPause.classList.add('hidden');
+      }
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    audioEl.addEventListener('timeupdate', () => {
+      const cur = audioEl.currentTime;
+      const dur = audioEl.duration || 0;
+      timeCurrentEl.textContent = formatTime(cur);
+      timeTotalEl.textContent = formatTime(dur);
+      if (dur > 0) {
+        seekBar.value = (cur / dur) * 100;
+      }
+      syncLyricsHighlight(cur);
+    });
+
+    audioEl.addEventListener('ended', () => {
+      state.isPlaying = false;
+      updatePlayPauseUI();
+      if (state.repeatMode === 'one') {
+        playTrackAtIndex(state.currentIndex);
+        return;
+      }
+      if (state.autoNext && state.currentIndex + 1 < state.playlist.length) {
+        playTrackAtIndex(state.currentIndex + 1);
+      } else if (state.repeatMode === 'all' && state.playlist.length > 0) {
+        playTrackAtIndex(0);
+      } else {
+        stageSongStatus.textContent = 'เล่นจบคิวเพลงแล้ว';
+      }
+    });
+
+    seekBar.addEventListener('input', () => {
+      const dur = audioEl.duration;
+      if (dur > 0) {
+        audioEl.currentTime = (seekBar.value / 100) * dur;
+      }
+    });
+
+    btnPlayPause.addEventListener('click', togglePlayPause);
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      if (state.currentIndex > 0) playTrackAtIndex(state.currentIndex - 1);
+      else if (state.playlist.length > 0) playTrackAtIndex(0);
+    });
+    document.getElementById('btn-next').addEventListener('click', () => {
+      if (state.currentIndex + 1 < state.playlist.length) playTrackAtIndex(state.currentIndex + 1);
+      else showToast('ถึงเพลงสุดท้ายในคิวแล้ว', 'info');
+    });
+
+    btnVocalToggle.addEventListener('click', () => {
+      state.vocalCutEnabled = !state.vocalCutEnabled;
+      btnVocalToggle.setAttribute('aria-checked', String(state.vocalCutEnabled));
+      if (state.vocalCutEnabled) {
+        btnVocalToggle.className = 'relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-semibold text-xs transition-all bg-gradient-to-r from-pink-600 to-violet-600 text-white shadow-md shadow-pink-500/25';
+        vocalStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-300';
+        vocalStatusText.textContent = 'ตัดเสียงร้อง: เปิด (ON)';
+        dspModeBadge.textContent = 'Karaoke Mode';
+        dspModeBadge.className = 'bg-pink-600/80 text-white px-2 py-0.5 rounded-md font-medium shrink-0';
+      } else {
+        btnVocalToggle.className = 'relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-semibold text-xs transition-all bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+        vocalStatusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        vocalStatusText.textContent = 'ตัดเสียงร้อง: ปิด (OFF)';
+        dspModeBadge.textContent = 'Original Stereo';
+        dspModeBadge.className = 'bg-sky-600/80 text-white px-2 py-0.5 rounded-md font-medium shrink-0';
+      }
+      updateDSPParameters();
+    });
+
+    sliderVocalCut.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      valVocalCut.textContent = `${val}%`;
+      state.vocalCutStrength = val / 100;
+      updateDSPParameters();
+    });
+
+    sliderBass.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      valBass.textContent = `${val}%`;
+      state.bassPreserveLevel = val / 100;
+      updateDSPParameters();
+    });
+
+    sliderDereverb.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      valDereverb.textContent = `${val}%`;
+      state.deReverbLevel = val / 100;
+      updateDSPParameters();
+    });
+
+    sliderSpeed.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      valSpeed.textContent = `${val.toFixed(2)}x`;
+      state.playbackRate = val;
+      audioEl.playbackRate = val;
+    });
+
+    document.getElementById('btn-reset-speed').addEventListener('click', () => {
+      state.playbackRate = 1.0;
+      sliderSpeed.value = '1.00';
+      valSpeed.textContent = '1.00x';
+      audioEl.playbackRate = 1.0;
+    });
+
+    sliderVolume.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      valVolume.textContent = `${val}%`;
+      state.masterVolume = val / 100;
+      updateDSPParameters();
+    });
+
+    document.getElementById('btn-clear-queue').addEventListener('click', () => {
+      state.playlist.forEach(t => { if (t.url && t.url.startsWith('blob:')) URL.revokeObjectURL(t.url); });
+      state.playlist = [];
+      state.currentIndex = -1;
+      state.isPlaying = false;
+      audioEl.pause();
+      audioEl.src = '';
+      updatePlayPauseUI();
+      trackTitleMini.textContent = 'ยังไม่ได้เลือกเพลง';
+      renderQueue();
+      renderLyricsStage();
+      showToast('ล้างคิวเพลงทั้งหมดเรียบร้อย', 'info');
+    });
+
+    let lastLrclibResults = [];
+
+    async function searchLrclibOnline(query) {
+      const q = (query || '').trim();
+      if (!q) {
+        showToast('กรุณาพิมพ์ชื่อเพลงหรือศิลปินที่ต้องการค้นหา', 'warn');
+        return;
+      }
+
+      lrclibResultsContainer.innerHTML = `
+        <div class="h-44 flex flex-col items-center justify-center text-center p-4 text-slate-400">
+          <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+          <p class="text-sm font-medium text-slate-300">กำลังค้นหาเนื้อเพลง "${escapeHTML(q)}" จาก LRCLIB...</p>
+        </div>`;
+
+      try {
+        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+        if (!res.ok) throw new Error('Network error');
+        const data = await res.json();
+        lastLrclibResults = Array.isArray(data) ? data : [];
+
+        if (lastLrclibResults.length === 0) {
+          lrclibResultsContainer.innerHTML = `
+            <div class="h-44 flex flex-col items-center justify-center text-center p-4 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-slate-400">
+              <p class="text-sm font-medium text-slate-300">ไม่พบเนื้อเพลงสำหรับ "${escapeHTML(q)}"</p>
+              <p class="text-xs mt-1">ลองพิมพ์เฉพาะชื่อเพลงสั้นๆ หรือเปลี่ยนเป็นภาษาอังกฤษ/ไทย</p>
+            </div>`;
+          return;
+        }
+
+        lrclibResultsContainer.innerHTML = lastLrclibResults.map((item, idx) => {
+          const hasSynced = Boolean(item.syncedLyrics && item.syncedLyrics.trim());
+          const hasPlain = Boolean(item.plainLyrics && item.plainLyrics.trim());
+          const durStr = item.duration ? formatTime(item.duration) : '--:--';
+          const previewText = (item.plainLyrics || item.syncedLyrics || '').split('\n').slice(0, 2).join(' / ');
+
+          return `
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 hover:border-emerald-500/60 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span class="font-semibold text-sm text-slate-900 dark:text-white truncate">${escapeHTML(item.trackName || 'ไม่ระบุชื่อเพลง')}</span>
+                  ${hasSynced
+                    ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-500 border border-emerald-500/30">[SYNCED .LRC]</span>'
+                    : (hasPlain ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">[PLAIN]</span>' : '')}
+                  <span class="text-[11px] font-mono text-slate-400">⏱ ${durStr}</span>
+                </div>
+                <p class="text-xs text-violet-600 dark:text-violet-300 font-medium truncate">
+                  🎤 ${escapeHTML(item.artistName || 'ไม่ระบุศิลปิน')} ${item.albumName ? `• ${escapeHTML(item.albumName)}` : ''}
+                </p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-1">
+                  ${escapeHTML(previewText)}
+                </p>
+              </div>
+              <button onclick="applyOnlineLyricResult(${idx})" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow transition">
+                ✓ ใช้เนื้อเพลงนี้
+              </button>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('LRCLIB search error:', err);
+        lrclibResultsContainer.innerHTML = `
+          <div class="p-6 text-center text-rose-400 text-xs">
+            เกิดข้อผิดพลาดในการเชื่อมต่อฐานข้อมูล LRCLIB กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่
+          </div>`;
+      }
+    }
+
+    window.applyOnlineLyricResult = function(resultIdx) {
+      const item = lastLrclibResults[resultIdx];
+      if (!item) return;
+      const chosenText = item.syncedLyrics || item.plainLyrics || '';
+      if (!chosenText) {
+        showToast('รายการนี้ไม่มีข้อมูลเนื้อเพลง', 'warn');
+        return;
+      }
+
+      const track = state.playlist[state.currentIndex];
+      if (!track) {
+        lyricsTextarea.value = chosenText;
+        switchStageTab('edit');
+        showToast('คัดลอกเนื้อเพลงลงในช่องแก้ไขแล้ว (กรุณาเพิ่มไฟล์ MP3/MP4 เพื่อซิงก์เล่น)', 'info');
+        return;
+      }
+
+      track.lyricsRaw = chosenText;
+      track.lyricsParsed = parseLRC(chosenText);
+      track.lyricsSource = item.syncedLyrics ? 'SYNCED' : 'PLAIN';
+      track.autoFetched = true;
+
+      lyricsTextarea.value = chosenText;
+      renderQueue();
+      renderLyricsStage();
+      switchStageTab('sing');
+      showToast(`นำเนื้อเพลง "${item.trackName}" มาซิงก์กับเพลงปัจจุบันเรียบร้อย!`, 'success');
+    };
+
+    lrclibSearchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      searchLrclibOnline(lrclibQueryInput.value);
+    });
+
+    document.getElementById('btn-auto-fetch-current').addEventListener('click', () => {
+      const track = state.playlist[state.currentIndex];
+      if (!track) {
+        showToast('กรุณาเลือกเพลงในคิวก่อนครับ', 'warn');
+        return;
+      }
+      const q = track.title && track.artist ? `${track.title} ${track.artist}` : cleanSearchQuery(track.baseName);
+      lrclibQueryInput.value = q;
+      searchLrclibOnline(q);
+    });
+
+    tabSing.addEventListener('click', () => switchStageTab('sing'));
+    tabSearch.addEventListener('click', () => {
+      switchStageTab('search');
+      if (lrclibQueryInput.value.trim() && lastLrclibResults.length === 0) {
+        searchLrclibOnline(lrclibQueryInput.value);
+      }
+    });
+    tabEdit.addEventListener('click', () => switchStageTab('edit'));
+
+    document.getElementById('btn-apply-lyrics').addEventListener('click', () => {
+      const track = state.playlist[state.currentIndex];
+      if (!track) {
+        showToast('กรุณาเลือกเพลงในคิวก่อนบันทึกเนื้อเพลง', 'warn');
+        return;
+      }
+      track.lyricsRaw = lyricsTextarea.value;
+      track.lyricsParsed = parseLRC(track.lyricsRaw);
+      track.lyricsSource = /\[\d{1,2}:\d{2}/.test(track.lyricsRaw) ? 'SYNCED' : 'PLAIN';
+      renderQueue();
+      renderLyricsStage();
+      switchStageTab('sing');
+      showToast('บันทึกเนื้อเพลงเรียบร้อยแล้ว', 'success');
+    });
+
+    function formatLrcTimestamp(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      const cs = Math.floor((sec % 1) * 100);
+      return `[${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}]`;
+    }
+
+    document.getElementById('btn-start-tap').addEventListener('click', () => {
+      const track = state.playlist[state.currentIndex];
+      if (!track) {
+        showToast('กรุณาเลือกเพลงในคิวก่อนเริ่มเคาะจังหวะ', 'warn');
+        return;
+      }
+      const rawLines = lyricsTextarea.value
+        .split(/\r?\n/)
+        .map(l => l.replace(/\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/g, '').trim())
+        .filter(Boolean);
+
+      if (rawLines.length === 0) {
+        showToast('กรุณาวางเนื้อเพลงในช่องข้อความก่อนกดเริ่มเคาะจังหวะ', 'warn');
+        return;
+      }
+
+      state.tapMode = true;
+      state.tapLines = rawLines;
+      state.tapCursor = 0;
+      state.tapResultLrc = [];
+
+      tapSyncPanel.classList.remove('hidden');
+      updateTapPreview();
+
+      audioEl.currentTime = 0;
+      if (audioEl.paused) togglePlayPause();
+      showToast('เริ่มเพลงแล้ว! กดปุ่มหรือ Spacebar ตามจังหวะขึ้นแต่ละบรรทัด', 'info');
+    });
+
+    function updateTapPreview() {
+      tapProgressEl.textContent = `${state.tapCursor}/${state.tapLines.length}`;
+      if (state.tapCursor < state.tapLines.length) {
+        tapNextLinePreview.textContent = state.tapLines[state.tapCursor];
+      } else {
+        tapNextLinePreview.textContent = '✅ เคาะจังหวะครบทุกบรรทัดแล้ว!';
+      }
+    }
+
+    function recordTapBeat() {
+      if (!state.tapMode || state.tapCursor >= state.tapLines.length) return;
+      const stamp = formatLrcTimestamp(audioEl.currentTime);
+      const lineText = state.tapLines[state.tapCursor];
+      state.tapResultLrc.push(`${stamp} ${lineText}`);
+      state.tapCursor++;
+
+      lyricsTextarea.value = [
+        ...state.tapResultLrc,
+        ...state.tapLines.slice(state.tapCursor)
+      ].join('\n');
+
+      updateTapPreview();
+
+      if (state.tapCursor >= state.tapLines.length) {
+        state.tapMode = false;
+        const track = state.playlist[state.currentIndex];
+        if (track) {
+          track.lyricsRaw = lyricsTextarea.value;
+          track.lyricsParsed = parseLRC(track.lyricsRaw);
+          renderQueue();
+          renderLyricsStage();
+        }
+        showToast('ซิงก์เนื้อเพลงครบทุกบรรทัดเรียบร้อย! สามารถดาวน์โหลดไฟล์ .LRC เก็บไว้ได้เลย', 'success');
+      }
+    }
+
+    document.getElementById('btn-tap-beat').addEventListener('click', recordTapBeat);
+    document.getElementById('btn-stop-tap').addEventListener('click', () => {
+      state.tapMode = false;
+      tapSyncPanel.classList.add('hidden');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA';
+
+      if (state.tapMode && e.code === 'Space' && !isTyping) {
+        e.preventDefault();
+        recordTapBeat();
+        return;
+      }
+
+      // Android TV Remote / Media Keys Support
+      if (!isTyping) {
+        if (e.code === 'MediaPlayPause' || e.code === 'Space') {
+          e.preventDefault();
+          togglePlayPause();
+        } else if (e.code === 'MediaTrackNext') {
+          e.preventDefault();
+          document.getElementById('btn-next').click();
+        } else if (e.code === 'MediaTrackPrevious') {
+          e.preventDefault();
+          document.getElementById('btn-prev').click();
+        } else if (e.code === 'ArrowRight' && document.activeElement !== seekBar) {
+          audioEl.currentTime = Math.min(audioEl.duration || 0, audioEl.currentTime + 5);
+        } else if (e.code === 'ArrowLeft' && document.activeElement !== seekBar) {
+          audioEl.currentTime = Math.max(0, audioEl.currentTime - 5);
+        } else if (e.key === 'f' || e.key === 'F') {
+          document.getElementById('btn-fullscreen').click();
+        } else if (e.key === 'v' || e.key === 'V') {
+          btnVocalToggle.click();
+        }
+      }
+    });
+
+    document.getElementById('btn-download-lrc').addEventListener('click', () => {
+      const track = state.playlist[state.currentIndex];
+      const content = lyricsTextarea.value.trim();
+      if (!content) {
+        showToast('ไม่มีเนื้อเพลงสำหรับดาวน์โหลด', 'warn');
+        return;
+      }
+      const filename = (track ? track.baseName : 'karaoke_lyrics') + '.lrc';
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast(`ดาวน์โหลดไฟล์ ${filename} เรียบร้อย`, 'success');
+    });
+
+    function updateOffsetDisplay() {
+      valOffset.textContent = `${state.lyricOffset > 0 ? '+' : ''}${state.lyricOffset.toFixed(1)}s`;
+    }
+
+    function adjustLyricOffset(delta) {
+      state.lyricOffset = Math.round((state.lyricOffset + delta) * 10) / 10;
+      const track = state.playlist[state.currentIndex];
+      if (track) track.lyricOffset = state.lyricOffset;
+      updateOffsetDisplay();
+      syncLyricsHighlight(audioEl.currentTime);
+    }
+    document.getElementById('btn-offset-minus-3').addEventListener('click', () => adjustLyricOffset(-3.0));
+    document.getElementById('btn-offset-minus-big').addEventListener('click', () => adjustLyricOffset(-1.0));
+    document.getElementById('btn-offset-minus').addEventListener('click', () => adjustLyricOffset(-0.2));
+    document.getElementById('btn-offset-reset').addEventListener('click', () => {
+      state.lyricOffset = -3.0;
+      const track = state.playlist[state.currentIndex];
+      if (track) track.lyricOffset = -3.0;
+      updateOffsetDisplay();
+      syncLyricsHighlight(audioEl.currentTime);
+      showToast('ตั้งจังหวะเนื้อเพลงเป็นค่าเริ่มต้น -3.0s แล้ว', 'info');
+    });
+    document.getElementById('btn-offset-plus').addEventListener('click', () => adjustLyricOffset(0.2));
+    document.getElementById('btn-offset-plus-big').addEventListener('click', () => adjustLyricOffset(1.0));
+
+    const stageCard = document.getElementById('lyrics-stage-card');
+    let hideControlsTimer = null;
+
+    function resetFullscreenControlsTimer() {
+      if (!stageCard.classList.contains('fullscreen-lyrics')) {
+        stageCard.classList.remove('hide-controls');
+        return;
+      }
+      stageCard.classList.remove('hide-controls');
+      clearTimeout(hideControlsTimer);
+      hideControlsTimer = setTimeout(() => {
+        if (stageCard.classList.contains('fullscreen-lyrics') && state.isPlaying) {
+          stageCard.classList.add('hide-controls');
+        }
+      }, 3000);
+    }
+
+    ['mousemove', 'touchstart', 'click', 'keydown'].forEach(evt => {
+      stageCard.addEventListener(evt, resetFullscreenControlsTimer, { passive: true });
+    });
+
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      const isFull = stageCard.classList.toggle('fullscreen-lyrics');
+      if (isFull) {
+        if (stageCard.requestFullscreen) stageCard.requestFullscreen().catch(() => {});
+        else if (stageCard.webkitRequestFullscreen) stageCard.webkitRequestFullscreen();
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+        resetFullscreenControlsTimer();
+      } else {
+        stageCard.classList.remove('hide-controls');
+        clearTimeout(hideControlsTimer);
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+        if (screen.orientation && screen.orientation.unlock) {
+          try { screen.orientation.unlock(); } catch (e) {}
+        }
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) {
+        stageCard.classList.remove('fullscreen-lyrics', 'hide-controls');
+        clearTimeout(hideControlsTimer);
+        if (screen.orientation && screen.orientation.unlock) {
+          try { screen.orientation.unlock(); } catch (e) {}
+        }
+      }
+    });
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    document.getElementById('btn-auto-next').addEventListener('click', (e) => {
+      state.autoNext = !state.autoNext;
+      e.target.textContent = `เล่นต่อเนื่อง: ${state.autoNext ? 'เปิด' : 'ปิด'}`;
+      e.target.className = state.autoNext
+        ? 'px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+        : 'px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-200 dark:bg-slate-800 text-slate-500';
+    });
+
+    document.getElementById('btn-repeat-mode').addEventListener('click', (e) => {
+      const modes = ['off', 'all', 'one'];
+      const labels = { off: 'วนซ้ำ: ปิด', all: 'วนซ้ำ: ทั้งคิว', one: 'วนซ้ำ: เพลงเดียว' };
+      const nextIdx = (modes.indexOf(state.repeatMode) + 1) % modes.length;
+      state.repeatMode = modes[nextIdx];
+      e.target.textContent = labels[state.repeatMode];
+      e.target.className = state.repeatMode !== 'off'
+        ? 'px-2.5 py-1 rounded-lg text-xs font-medium bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/30 transition'
+        : 'px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition';
+    });
+
+    searchQueueEl.addEventListener('input', renderQueue);
+    if (fileInput) {
+      fileInput.addEventListener('change', (e) => {
+        handleFiles(e.target.files);
+        fileInput.value = '';
+      });
+    }
+    const btnLoadDemo = document.getElementById('btn-load-demo');
+    if (btnLoadDemo) btnLoadDemo.addEventListener('click', generateDemoKaraokeTrack);
+
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dropOverlay.classList.remove('hidden');
+      dropOverlay.classList.add('flex');
+    });
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+      }
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlay.classList.add('hidden');
+      dropOverlay.classList.remove('flex');
+      if (e.dataTransfer && e.dataTransfer.files) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+  </script>
+</body>
+</html>
