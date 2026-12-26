@@ -87,6 +87,8 @@ async def download_youtube(req: YouTubeRequest):
         "quiet": True,
         "no_warnings": True,
         "restrictfilenames": False,
+        "geo_bypass": True,
+        "extractor_args": {"youtube": {"player_client": ["android", "ios", "web"]}},
     }
 
     try:
