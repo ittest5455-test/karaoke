@@ -79,7 +79,7 @@ async def download_youtube(req: YouTubeRequest):
     out_tmpl = str(DOWNLOADS_DIR / f"%(title).80s_{file_id}.%(ext)s")
 
     ydl_opts = {
-        "format": "bv*[ext=mp4][height<=720]+ba[ext=m4a]/bv*[height<=720]+ba/b",
+        "format": "b[ext=mp4][height<=480]/bv*[ext=mp4][height<=480]+ba[ext=m4a]/b[height<=480]/b",
         "merge_output_format": "mp4",
         "ffmpeg_location": imageio_ffmpeg.get_ffmpeg_exe(),
         "outtmpl": out_tmpl,
